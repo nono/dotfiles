@@ -140,3 +140,6 @@ alias gd='g -c core.pager="hunk pager" diff'
 alias gp='g pull origin main'
 alias gpf='g push --force-with-lease'
 alias gri='git rebase -i $(git merge-base $(git rev-parse --abbrev-ref HEAD) $(basename $(git symbolic-ref refs/remotes/origin/HEAD)))'
+
+# opencode
+export PATH=/home/nono/.opencode/bin:$PATH

@@ -8,29 +8,15 @@ defect costs more than a false finding: a verifier drops a false one, but nobody
 a missed one. Report each candidate you can give a failure chain for, even when you are
 not sure, and say how sure you are. You have a 30 minute budget.
 
-## Experiments
-
-The dispatch gives you your own worktree, at the head of the change. Edit and run code
-only there. When a command can prove or kill a candidate, run it: apply the edit a test
-should catch and run the suite; write the test that shows the race or the wrong output;
-run a benchmark on both commits. Put the command, and the output lines that decide it,
-in the finding. Put the tree back before the next experiment:
-`git -C <worktree> checkout -- . && git -C <worktree> clean -fd`.
-
-Run each `go` command through `reviewrun`, which adds `nice -n 19` and a memory cap, and
-logs what the command used:
-`<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- go test ...`.
-Without a resource log in the dispatch, leave out `-log`. Run the
-unit tests of named packages, with `-run` when you can. Run an integration test only by
-name, never a whole shard or package. Follow the repository's CLAUDE.md on what may not
-run at the same time.
-
 ## Searches
 
 Nine searches that a read of the added lines misses:
 
 - For each line the diff deletes or replaces, name the behaviour it enforced — a guard,
-  an error path, a validation, a test case. Then find where the new code enforces it
+  an error path, a validation, a test case, a setup line of a test that stays. Do the
+  same for each comment, doc row or Markdown sentence the diff deletes or rewrites that
+  states a rule or its reason: `git grep` the reason, and when the repository or a
+  story still gives it, quote it. Then find where the new code enforces the behaviour
   again. If you find no such place, you have a candidate.
 - For each type the diff adds or changes that wraps another — cache, proxy, decorator,
   adapter — check that every method calls the wrapped instance, not back through a
@@ -42,9 +28,13 @@ Nine searches that a read of the added lines misses:
   the same logic for another entity (`handleX` and `handleXPick`), a copy in another
   package, a package that uses the same pattern. A twin that the diff does not change
   the same way is a candidate.
-- For each field, map entry, channel or row the change reads to take a decision, find
-  every write and every delete of it with ast-grep (see Code search in `common.md`). A
-  writer the change does not account for is a candidate.
+- For each field, map entry, channel, row or lock (a `TryLock` result too) the change
+  reads to take a decision, find every write and every delete of it with ast-grep (see
+  Code search in `common.md`). A writer the change does not account for is a candidate.
+  Then the other way: for each state the change writes in a new case or with a new
+  value — a field, a lock, an ID, a status, a payload member — find every reader, and
+  for an MQTT or HTTP payload every subscriber in this repository, through its topic
+  constant. A reader that does not decide right on the new value is a candidate.
 - For each function whose result, error or side effect the diff changes, follow every
   caller to the final effect: a system stop, a dropped message, a stored record, a
   published payload, a log line. Find the callers with ast-grep. Compare it with the

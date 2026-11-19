@@ -46,11 +46,6 @@ its siblings: do they return a copy, a pointer, an error?
 Work through `baseline.md` of the skill directory, in order, against the diff, for what
 the first two passes did not find.
 
-## Experiments
-
-Edit and run code only in the worktree of the dispatch. Follow the section "Experiments"
-of `reviewer.md`, in the same directory as this file.
-
 ## Report
 
 At most 30 findings, ranked, best first. Each one:

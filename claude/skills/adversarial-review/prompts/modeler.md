@@ -46,10 +46,8 @@ Then do the steps below on the copy. Without such a model, do them on a new mode
    step the code cannot take is a bug in the model: fix the model and run again. Only a
    trace the code can take from start to end is a finding.
 
-Run every quint command through `reviewrun`, which adds `nice -n 19` and a memory cap,
-and logs what the command used:
-`<skill dir>/bin/reviewrun -log <resource log> -label D -- quint run ...`. Without a
-resource log in the dispatch, leave out `-log`. Give `quint run` the option
+Run every quint command through `reviewrun`, as the section "Experiments" of
+`common.md` says. Give `quint run` the option
 `--n-threads=$(( $(nproc) / 2 ))`. Run one `quint run` at a time, never in parallel or in
 the background. Each run takes all cores otherwise, and the user's desktop freezes.
 

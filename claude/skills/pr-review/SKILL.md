@@ -137,8 +137,8 @@ Confirmed: draft a story with
 - a description with the evidence, the `file:line`, and why it is not in this PR,
 - a link to the review comment.
 
-Show all the drafts together and ask. Create them with the Shortcut MCP only after
-the human says yes. No Shortcut MCP in this session: print the drafts and say so.
+Show all the drafts together and ask. Create each one with the `file-story` skill only
+after the human says yes.
 
 Keep each `sc-NNNN` for the reply.
 

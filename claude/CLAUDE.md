@@ -16,13 +16,15 @@
 
 - For a change to a Makefile, a CI workflow, a script or a hook, list in the PR body each check the old version ran and where the new version runs it. Then run the real target, not a stub, on a planted defect that each check must catch, such as an unused import, a line that is too long, or a finding only `go vet` reports.
 
+- Lint each change to a GitHub workflow, a composite action (`action.yml`) or `dependabot.yml` with `jactionlint <files>`. Fix each finding on the lines you changed, or give in the PR body why it stays.
+
 - Before you suggest a follow-up PR, examine if one more commit in the current PR can do it. Each PR costs the team a review. Do it in the current PR when the change is small, related to the PR, and does not delay the merge. Suggest a follow-up only when there is a good reason: the change is large, has a different risk, needs a different reviewer, or must wait for a decision or a deploy. Give that reason.
 
 - Design documents go in `docs/design/`, named `YYYY-MM-DD-<topic>-design.md`. This overrides the `docs/superpowers/specs/` default of the superpowers brainstorming skill. Implementation plans are temporary: delete them before merge.
 
 ## Shortcut
 
-- `sc-NNNN` means the story NNNN in Shortcut (MCP).
+- `sc-NNNN` means the story NNNN in Shortcut.
 
 - When the work has a Shortcut story, start the commit message and the PR title with `[sc-NNNN] `, then a short description that begins with a capital letter and has no final period. Example: `[sc-4676] Feed each pick station with the soonest-presentable tote`. Never use Conventional Commits (`feat:`, `fix(scope):`, `chore!:`). Without a story ID, write the description alone, with no prefix.
 

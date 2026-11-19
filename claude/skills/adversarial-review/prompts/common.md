@@ -32,6 +32,38 @@ with its failure chain at the deploy of this change, and quote the deferral.
 Do not rank your findings and do not label them high, medium or low: another agent
 grades every report on one scale.
 
+## Experiments
+
+The dispatch gives you your own worktree, at the head of the change (D gets none: see
+`modeler.md`). Edit and run code only there. When a command can prove or kill a candidate, run it: apply the edit a test
+should catch and run the suite; write the test that shows the race or the wrong output;
+run a benchmark on both commits. Put the command, and the output lines that decide it,
+in the finding. Put the tree back before the next experiment:
+`git -C <worktree> checkout -- . && git -C <worktree> clean -fd`.
+
+Run each `go` and `quint` command through `reviewrun`, which adds `nice -n 19` and a
+memory cap, and logs what the command used:
+`<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- go test ...`.
+Without a resource log in the dispatch, leave out `-log`. Run the unit tests of named
+packages, with `-run` when you can. Run an integration test only by name, never a whole
+shard or package. Follow the repository's CLAUDE.md on what may not run at the same
+time.
+
+## Outside systems
+
+For each setting, default or behaviour of a system outside this repository that the
+change relies on — EMQX, paho, Postgres, Zitadel, Caddy, `net/http`, the Go runtime,
+the Lifty firmware: an order, a resend, a retry, a default, a timeout — name the version
+in use (the image tag, `go.mod`) and settle it from the source of that version
+(`go env GOMODCACHE`) or its documentation, or run it in the container the tests start. For a broker, check token
+expiry, reconnect, session takeover and the replay of stored messages. For Zitadel, a
+read after a write can miss it: a read with no retry bounded by `zitadeltest.ListLag`
+is a candidate (see "Zitadel shows a write late" in
+`ops/idp/zitadel-bootstrap/README.md`). For a setting
+that names the other end — a CA, an endpoint, a client ID, a credential — find what
+serves that end in each deployment, in `~/ts/tgx-deploy-dc`. Put the version and the
+source line in the finding.
+
 ## Code search
 
 To find code by its shape, use `ast-grep run -l go -p 'PATTERN' .`, not grep. grep

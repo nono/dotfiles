@@ -82,7 +82,7 @@ Long suites go in the background, started once and waited on once — never a po
 `superpowers:verification-before-completion` applies: you have not tested it until you
 have read the output.
 
-Record the SHA of the last implementation commit. Step 7 compares against it.
+Record the SHA of the last implementation commit. Step 6 compares against it.
 
 ## 4. Review
 
@@ -110,8 +110,7 @@ commit, separate from the fix commit and the nit commit.
 ## 6. Regression check
 
 The fix commits and the `simplify` commit are code that no reviewer has seen. Check
-them with one subagent — `Agent` with `subagent_type: general-purpose` and
-`model: opus`. One agent is enough here; this is not `adversarial-review`.
+them with step 7 of `adversarial-review`, on `<last implementation commit>..HEAD`.
 
 First read the diff yourself:
 
@@ -122,18 +121,9 @@ git diff <last implementation commit>..HEAD
 **Empty diff, no check.** Nothing was chosen at STOP 2 and `simplify` changed nothing,
 so there is nothing a reviewer has not seen. Go to STOP 3.
 
-Otherwise give the agent that diff, the files it touches, and one question: **does any
-of this change behaviour that the implementation had right?** Name what it compares
-against — the story, the tests, and the code before those commits.
-
-It reports regressions only. Anything else — a new nit, a taste, a further
-simplification — is out of scope and is dropped. Each regression needs a concrete
-failure scenario: the inputs or state, and the wrong result that follows.
-
-One agent means every finding is a singleton, so nothing is confirmed yet. Trace each
-failure scenario in the code yourself before you touch anything. It holds: fix it,
-re-run the affected tests, and run the check again on the new commit. It does not:
-drop it, with a one-line reason you repeat at STOP 3.
+Otherwise run step 7, which traces each finding and writes `fix_review` in the ledger.
+A finding that holds: fix it, re-run the affected tests, and run step 7 again on the
+new commit. One that does not: drop it, with a one-line reason you repeat at STOP 3.
 
 If the same code is still flagged after two rounds, stop fixing and revert the commit
 it comes from. When that is the `simplify` commit, revert it and say so at STOP 3.
@@ -168,6 +158,7 @@ the grid shows, the third line also offers `grid-video sc-NNNN`.
 - Keeping a `simplify` edit that changes behaviour.
 - Running the regression check on the whole branch. It reads the fix and simplify
   commits only.
-- Letting the regression check open new findings. Regressions only.
+- Letting the regression check open findings that the fix and simplify commits do not
+  cause.
 - Fixing a regression on the agent's word. One agent confirms nothing. Trace it first.
 - Reverting a STOP 2 fix by yourself to make the regression check pass.

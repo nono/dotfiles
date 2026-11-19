@@ -15,6 +15,13 @@ When the dispatch gives you a file list, collect claims in those files only, exc
 the last bullet: it searches the whole repository. Follow the code a claim names into
 any file.
 
+A fact the diff deletes is a claim too. When the diff deletes or rewrites Markdown, a
+comment or a docstring, or merges documents into one, list each fact of the old text: a
+rule, a reason, an error code, a limit, a step, a rejected alternative. Find each one in
+the new text or elsewhere in the repository. A fact you find nowhere, and that the PR
+body does not drop on purpose, is a finding: quote the old text with its merge-base
+`file:line`; the replacement is the sentence that restores it.
+
 For each claim, find the code that makes it true or false, and read it: the callers, the
 schema, and the source of the library or runtime it names (`go env GOROOT`,
 `go env GOMODCACHE`). Check hardest:
@@ -29,8 +36,7 @@ schema, and the source of the library or runtime it names (`go env GOROOT`,
 - a number: a count, a size, a duration, a percentage. Count or measure it yourself;
 - a claim about behaviour that a read cannot settle: a status code, a default, a value
   accepted or refused, an output. Run it in your worktree: a test, an `httptest`
-  request, the command the doc gives. Follow the section "Experiments" of `reviewer.md`,
-  in the same directory as this file.
+  request, the command the doc gives.
 
 Also report, against the repository's CLAUDE.md and `docs/glossary.md`: a docstring that
 says how callers use the function or lists its callers; text that tells history — "used
@@ -43,6 +49,12 @@ and the entries next to it.
 Also report a document a reader cannot act on: it lists two fields, modes or values for
 one purpose and never says which one to use. Quote both names; the replacement is the
 missing sentence.
+
+Also report a design document that cites a generated file, such as a path under
+`generated/`, when it does not name the source of that file, or when its order of work
+changes the generated file before that source is on `main`. Find the generator, also in
+a sibling repository under `~/ts`, and quote the source it reads. The replacement is the
+missing sentence: the source, and the step that changes it.
 
 A claim you could not check is not a finding: drop it. Wording that is true and clear is
 not a finding either. A claim is a finding only when you can quote the code, or the
