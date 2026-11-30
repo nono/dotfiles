@@ -11,7 +11,7 @@ one agent saw, grade the survivors on one scale, and present them.
 | Agent | Job | How to run | Role file |
 | --- | --- | --- | --- |
 | A | defects with a failure chain | `Agent`, `subagent_type: adversarial-reviewer` | `reviewer.md` |
-| B | the job of A, on another model | `Bash`, `codex` CLI, `gpt-6.1-sol`, medium effort | `reviewer.md` |
+| B | the job of A, on another model | `Bash`, `codex` CLI, `gpt-6.2-sol`, medium effort | `reviewer.md` |
 | C | what is bigger than it needs to be, or out of step with the repository | `Agent`, `subagent_type: adversarial-nitpicker` | `nitpicker.md` |
 | D | a Quint model of the change, run to find the interleavings and edge cases a read misses | `Agent`, `subagent_type: adversarial-modeler` | `modeler.md` |
 | E | every claim the change makes in prose | `Agent`, `subagent_type: adversarial-claim-auditor` | `claims.md` |
@@ -20,7 +20,8 @@ one agent saw, grade the survivors on one scale, and present them.
 The agent definitions set Opus at medium effort: pass no `model`. The role files are in
 `prompts/`, beside `common.md`, which every agent reads first. You send only the letter,
 the values of the review and the file names. `evals/` holds the test set for a change to
-these prompts.
+these prompts. `checklists/` holds F's checklist for a repository that has none in
+`docs/review-checklist.md`.
 
 ## 1. Resolve the target
 
@@ -57,6 +58,11 @@ Find the PRs that can use this change, for C: for a PR, the other open PRs of it
 author, `gh pr list --author <login> --state open --json number,title`. None, or no PR:
 C checks the repository alone.
 
+Find the checklist, for F, and stop at the first hit: a path the caller passed;
+`docs/review-checklist.md` at `<head>` (`git show <head>:docs/review-checklist.md`);
+`<skill dir>/checklists/<repo>.md`, where `<repo>` is the last part of the `origin` URL
+without `.git`. Save it to `<scratchpad>/checklist.md`. None: F runs without it.
+
 Write down the diff command, the merge base and the file list. All three go to every
 reviewer verbatim.
 
@@ -77,7 +83,7 @@ Look for it in this order, and stop at the first hit:
 1. A path, ticket or story the user passed as an argument.
 2. A Shortcut story id in the branch name or in a commit subject (`sc-NNNN`). Read its
    description and every acceptance criterion with
-   `scut story view NNNN --fields name,description,checklist_items --comments all`.
+   `scut story view NNNN --fields name,description,checklist_items,comments --comments all`.
 3. A design document under `docs/` whose name matches the branch or the feature, plus
    the PR body when the target is a PR.
 4. Nothing: say so in the report and dispatch without it. Do not invent requirements.
@@ -135,6 +141,7 @@ Every agent gets this, with the lines that do not apply to it left out:
 >
 > Your worktree: `<scratchpad>/review-<letter>` (A, B, C, E, F).
 > Spec file: `<scratchpad>/spec.md` (F, when a spec was found).
+> Checklist: `<scratchpad>/checklist.md` (F, when one was found).
 > PR body: `<path>`, or: there is no PR body yet (E).
 > Open PRs that can use this change: <#number title, one per line> (C, when there are).
 > Resource log: `<review dir>/resources.jsonl` (A, C, D, E, F).
@@ -148,12 +155,12 @@ Every agent gets this, with the lines that do not apply to it left out:
 > Read `<skill dir>/prompts/common.md`, then `<skill dir>/prompts/<role file>`, in full
 > before you start, and follow them.
 
-For B, write the dispatch to `<scratchpad>/review-b-prompt.md` and start this with
-`run_in_background: true`, in the same message as the `Agent` calls:
+For B, write the dispatch to `<scratchpad>/review-b-prompt.md` with the Write tool, and
+start this with `run_in_background: true`, in the same message as the `Agent` calls:
 
 ```sh
 <skill dir>/bin/reviewrun -log <review dir>/resources.jsonl -label B -- timeout 15m \
-  codex exec --model gpt-6.1-sol -c model_reasoning_effort=medium \
+  codex exec --model gpt-6.2-sol -c model_reasoning_effort=medium \
   --sandbox workspace-write -c sandbox_workspace_write.network_access=true \
   --add-dir "$(go env GOCACHE)" -C <scratchpad>/review-b \
   -o <scratchpad>/review-b.md - < <scratchpad>/review-b-prompt.md
@@ -290,7 +297,7 @@ is not this change's to fix. `partly introduced` stays in the levels.
 
 Name the models once, at the top:
 
-> A = Opus medium · B = gpt-6.1-sol medium · C = Opus medium · D = Opus medium, Quint ·
+> A = Opus medium · B = gpt-6.2-sol medium · C = Opus medium · D = Opus medium, Quint ·
 > E = Opus medium, claims · F = Opus medium, ocr
 
 Replace a skipped agent with its `X = skipped (<reason>)`. When D ran, give its model
@@ -348,7 +355,7 @@ dropped ones too.
   "findings": [
     {"id": 1, "agents": ["A", "F"], "file": "a/b.go", "line": 640, "summary": "<one sentence>",
      "provenance": "introduced", "confidence": "traced", "settled_by": "agreement",
-     "verdict": "accepted",
+     "verdict": "accepted", "checklist_item": null,
      "grade": "high", "decision": null}
   ]
 }
@@ -361,6 +368,7 @@ dropped ones too.
   item of C's ranked list. Each item of C's list is one finding, dropped ones too.
 - `confidence`: as the reviewer gave it (`proved`, `traced`, `suspected`), or null.
 - `settled_by`: `agreement`, `command`, `fan-out`, or `none` for C's ranked list.
+- `checklist_item`: the item number F tagged the finding with, or null.
 - `verdict`: `accepted` or `dropped`. `grade`: `high`, `medium`, `low`, `pre-existing`,
   or null when dropped.
 
@@ -371,4 +379,6 @@ finding, set its `decision` too.
 
 ## 7. Review the fix
 
-After the fix commits, and before the branch is pushed, follow `fix-review.md`.
+Before each push of commits that no review has seen — the fixes of step 6, a cleanup, a
+fix of a human or CodeRabbit comment, a merge that resolves a conflict — follow
+`fix-review.md`.

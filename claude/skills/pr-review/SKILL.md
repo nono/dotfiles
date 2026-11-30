@@ -16,10 +16,7 @@ gh pr view --json number,headRefName,url
 ```
 If no PR: say so and stop.
 
-Keep the owner and repo for the API calls:
-```sh
-gh repo view --json nameWithOwner -q .nameWithOwner
-```
+`gh api` fills `{owner}` and `{repo}` from the current repository.
 
 ## 2. Fix the conflicts
 
@@ -44,25 +41,41 @@ is not clear, ask. Run the tests of the project, then commit the merge.
 
 ## 3. Collect the human feedback
 
-Read all three sources. Exclude the bots and your own comments.
+One GraphQL request reads the three sources and drops the bots. Use it in place of
+REST `--paginate` calls, which spend the API limit that all gh clients share.
 
 ```sh
-# reviews - keep the state, an APPROVED review can still hold blockers
-gh api "repos/$REPO/pulls/$PR/reviews" --paginate \
-  --jq '.[] | select(.user.type != "Bot") | {id, user: .user.login, state, body}'
-
-# inline comments on lines of the diff
-gh api "repos/$REPO/pulls/$PR/comments" --paginate \
-  --jq '.[] | select(.user.type != "Bot")
-        | {id, user: .user.login, path, line, in_reply_to_id, body, url: .html_url}'
-
-# top level comments on the PR
-gh api "repos/$REPO/issues/$PR/comments" --paginate \
-  --jq '.[] | select(.user.type != "Bot") | {id, user: .user.login, body}'
+gh api graphql -F owner='{owner}' -F repo='{repo}' -F pr="$PR" -f query='
+query($owner: String!, $repo: String!, $pr: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $pr) {
+      reviews(first: 100) { totalCount nodes { databaseId state body author { login __typename } } }
+      reviewThreads(first: 100) { totalCount nodes { isResolved isOutdated path line
+        comments(first: 50) { nodes { databaseId body url author { login __typename } } } } }
+      comments(first: 100) { totalCount nodes { databaseId body author { login __typename } } }
+    }
+  }
+}' --jq '.data.repository.pullRequest
+  | def human: .author.__typename != "Bot";
+  {
+    reviews: [.reviews.nodes[] | select(human and (.body != "" or .state != "COMMENTED"))
+      | {id: .databaseId, user: .author.login, state, body}],
+    threads: [.reviewThreads.nodes[] | select(any(.comments.nodes[]; human))
+      | {id: .comments.nodes[0].databaseId, path, line, isResolved, isOutdated,
+         comments: [.comments.nodes[] | select(human) | {user: .author.login, body, url}]}],
+    comments: [.comments.nodes[] | select(human) | {id: .databaseId, user: .author.login, body}],
+    truncated: ([.reviews, .reviewThreads, .comments | .totalCount > 100] | any)
+  }'
 ```
 
-Skip a thread that you already answered, and a comment on an outdated diff where
-the code no longer matches.
+- `reviews`: keep the state, an APPROVED review can still hold blockers.
+- `threads`: the inline comments on lines of the diff. The thread `id` is the id of
+  its first comment; reply to that id in step 7.
+- `comments`: the top level comments on the PR.
+- `truncated: true`: a list has more than 100 entries. Say so to the human.
+
+Exclude your own comments. Skip a thread that you already answered, and a thread
+with `isOutdated: true` where the code no longer matches.
 
 ## 4. Split a review body into items
 
@@ -98,7 +111,9 @@ that you cannot support is worth nothing to the reviewer.
 
 Then fix the fix-now items, one file at a time, and run the tests of the project.
 
-Commit. Ask before you push.
+Commit. Review the commits not yet pushed, the merge of step 2 too, with
+`~/.claude/skills/adversarial-review/fix-review.md`, trigger `pr-review`, and fix what it
+confirms. Then ask before you push.
 
 ## 7. Reply to the reviewer
 
@@ -106,7 +121,7 @@ After the push:
 
 ```sh
 # an inline thread
-gh api --method POST "repos/$REPO/pulls/$PR/comments/$COMMENT_ID/replies" \
+gh api --method POST "repos/{owner}/{repo}/pulls/$PR/comments/$THREAD_ID/replies" \
   -f body="Fixed in $SHA: <what changed>."
 
 # the items of a review body - one comment that answers each number

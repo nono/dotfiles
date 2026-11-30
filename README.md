@@ -17,12 +17,30 @@ The config for neovim is in `~/.config/nvim`, not `~/.nvim`.
 Same for git, mise and ghostty.
 
 `claude/skills/` holds my Claude Code skills, `claude/agents/` the subagents they
-dispatch:
+dispatch, and `claude/hooks/` the source of my hooks (see its README):
 
 ```
 ln -s ~/dotfiles/claude/skills ~/.claude/skills
 ln -s ~/dotfiles/claude/agents ~/.claude/agents
+ln -s ~/dotfiles/claude/hooks ~/.claude/hooks
+ln -s ~/dotfiles/claude/CLAUDE.md ~/.claude/CLAUDE.md
+cd ~/dotfiles/claude/hooks && go build -o bin/claude-hooks . && go test ./...
 ```
+
+The binary is not in git: build it again after each change to the hooks.
+`~/.claude/settings.json` is not in git either. Register the hooks in its
+`"hooks"` key:
+
+```json
+"PreToolUse": [{"matcher": "Bash", "hooks": [
+  {"type": "command", "command": "~/.claude/hooks/bin/claude-hooks bash"}]}],
+"Stop": [{"hooks": [
+  {"type": "command", "command": "~/.claude/hooks/bin/claude-hooks jactionlint",
+   "timeout": 120}]}]
+```
+
+`CLAUDE.md` has no rule for what the hooks block: without them, Claude can stash,
+use `pgrep -f`, write files with heredocs and skip `jactionlint`.
 
 Middle-click paste in Ghostty needs two settings. `scrollbar = never` in
 `ghostty/config`, because the GTK scrollbar takes the middle click for

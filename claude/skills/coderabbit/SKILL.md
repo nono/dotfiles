@@ -20,7 +20,7 @@ digraph coderabbit_loop {
     "Fix, test, commit, push" [shape=box];
     "Reply on each thread" [shape=box];
     "Wait for the new review" [shape=box];
-    "Actionable = 0, or round 5?" [shape=diamond];
+    "Actionable = 0, or round 2?" [shape=diamond];
     "Report" [shape=doublecircle];
 
     "Collect new comments" -> "Verify each one";
@@ -30,9 +30,9 @@ digraph coderabbit_loop {
     "Fix, test, commit, push" -> "Reply on each thread";
     "Reply on each thread" -> "Wait for the new review" [label="pushed"];
     "Reply on each thread" -> "Report" [label="nothing pushed"];
-    "Wait for the new review" -> "Actionable = 0, or round 5?";
-    "Actionable = 0, or round 5?" -> "Report" [label="yes"];
-    "Actionable = 0, or round 5?" -> "Collect new comments" [label="no"];
+    "Wait for the new review" -> "Actionable = 0, or round 2?";
+    "Actionable = 0, or round 2?" -> "Report" [label="yes"];
+    "Actionable = 0, or round 2?" -> "Collect new comments" [label="no"];
 }
 ```
 
@@ -143,7 +143,11 @@ unrelated work.
 
 Then run the tests of the project. No test suite: say so.
 
-Commit and push. Push once per round: each review, automatic or requested, spends one
+Commit. Before the push, review the commits of the round with
+`~/.claude/skills/adversarial-review/fix-review.md`, trigger `coderabbit`, and fix what
+it confirms in the same push.
+
+Push. Push once per round: each review, automatic or requested, spends one
 of the PR author's allowance. Do not merge the base branch into the PR unless it conflicts. Keep the sha;
 you need it for the replies.
 
@@ -221,11 +225,18 @@ success. It does not review by itself when the wait ends. The allowance belongs 
 the PR author, and it falls from 5 to 1 per hour as the author spends reviews over 7
 days. The author's other PRs spend it too, so the stated wait can grow.
 
-1. Read the wait from the summary comment. Arm a watch until it ends.
-2. Post `@coderabbitai review` on the PR.
-3. Watch the check and the summary comment, as above.
-4. A "Review rate limited" reply means the bot refused the trigger: read the summary
-   comment again for the new wait, and go to 1. Every reply to the command, a
+1. Read the wait from the summary comment.
+2. Ask the user before you wait, with the question tool of your harness
+   (`AskUserQuestion` in Claude Code): give the wait and the time it ends, and offer
+   two options: wait for the slot, or stop and report. An agent that waits on a watch
+   shows as working for the whole wait; an agent with an open question shows as
+   needing attention, which is the true state.
+   - Stop: go to step 8. The stop condition is the rate limit.
+3. Arm a watch until the wait ends.
+4. Post `@coderabbitai review` on the PR.
+5. Watch the check and the summary comment, as above.
+6. A "Review rate limited" reply means the bot refused the trigger: read the summary
+   comment again for the new wait, and go to 2. Every reply to the command, a
    successful one too, ends with "applicable only when automatic reviews are paused".
    That footer is not the reason for a refusal.
 
@@ -238,8 +249,9 @@ Stop the loop at the first of these:
 
 - the newest review says `Actionable comments posted: 0`;
 - every new comment of the round was wrong or out of scope, so you pushed nothing;
-- you finished round 5;
-- the wait for the new review timed out.
+- you finished round 2;
+- the wait for the new review timed out;
+- the user chose to stop at a rate limit.
 
 Never stop because the remaining comments look small. Nitpicks are comments too:
 fix them or reject them with a reason.

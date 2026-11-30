@@ -42,3 +42,16 @@ precision over recall, follow the paragraph on missed defects above instead.
 Follow the section "What to report" of `reviewer.md`, in the same directory as this
 file. Of its "Searches", run only the seventh, on inputs and closed
 sets: the rules take the place of the others.
+
+## Checklist
+
+When the dispatch gives a checklist file, read it after the rules. Each item has a
+trigger, a question, and the past defects that caused it. Pick each item whose trigger
+you see in the diff, and only those. Answer its question for the changed code and for
+the code it calls, old code too: the checklist exists for defects that a diff leaves in
+place. Report each defect the way "What to report" asks, and add `checklist: <item>`
+to it.
+
+End your report with a section `## Checklist`: one line per picked item, with the
+`file:line` of its trigger, then the finding it gave, or `no defect` and the
+`file:line` that rules the defect out.

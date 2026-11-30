@@ -1,15 +1,58 @@
 # Step 7: review the fix
 
-The fixes are code written fast, against a list of complaints, and no reviewer has seen
-them. Run this step on every commit after the reviewed head — the fix commits, and a
-cleanup commit such as the one of `simplify` — before the branch is pushed. Dispatch
-**one** agent — `adversarial-reviewer`, same terms as step 3, with a fresh worktree at
-the head of the fixes — on those commits alone. Add to its dispatch:
+A commit written after a review is code that no reviewer has seen: a fix of the
+findings, a cleanup such as the one of `simplify`, a fix of a human or CodeRabbit
+comment, the resolution of a merge conflict. Review each such range before it is
+pushed. Each round reviews the commits since the last reviewed head, so no commit
+goes out unseen.
 
-> These are the findings the fix commits are meant to close:
+## 1. Find the range
+
+Find the ledger of the branch, the newest one that names it:
+
+```sh
+jq -r --arg b "$(git branch --show-current)" 'select(.branch == $b) | input_filename' \
+  ~/.claude/review-ledger/*/ledger.json | xargs -r ls -t | head -1
+```
+
+Its directory is `<review dir>`. The last reviewed head is the `to` of the last round of
+`fix_review`, else the ledger's `head`. An older ledger holds `fix_review` as an object
+or as a list of findings: wrap it as round 1, with `range` null and `to` the ledger's
+`head`.
+
+No ledger: the skill never reviewed this branch. Make `<review dir>` as step 1 of
+`SKILL.md` says, and write a ledger with `branch`, `pr`, `head` = the pushed head
+(`git rev-parse origin/<branch>`) and empty `findings`. The last reviewed head is that
+pushed head.
+
+The range is `<last reviewed head>..HEAD`. Empty: stop.
+
+Write the diff command the reviewers get:
+
+- `<last reviewed head>` is not an ancestor of `HEAD` (`git merge-base --is-ancestor`
+  fails: a rebase): `git range-diff <base>...<last reviewed head> <base>...HEAD`.
+- The range holds no merge: `git diff <last reviewed head>..HEAD`.
+- Else, so that the reviewers skip what a merge brought from the base: `git show
+  --format= <sha>` for each commit of `git log --no-merges --reverse --format=%H
+  <last reviewed head>..HEAD ^origin/<base>`, and `git show --remerge-diff --format=
+  <merge>` for each merge of the range, which gives its conflict resolution only.
+
+## 2. Dispatch
+
+Two agents, in one message: A (`adversarial-reviewer`) and E
+(`adversarial-claim-auditor`). Each gets a fresh worktree at `HEAD`, and the dispatch of
+step 3 of `SKILL.md`, with the diff command above and `<last reviewed head>` as the
+merge base. E also gets the PR body.
+
+The findings the range is meant to close are the confirmed findings of step 6, or the
+comments the commits answer, each quoted with your verdict. Add to both dispatches:
+
+> Review the fix commits of <range>. These are the findings they are meant to close:
 >
-> <the confirmed findings, quoted, each with its experiment or failure chain>
->
+> <the findings, quoted, each with its experiment or failure chain>
+
+Add to A's dispatch:
+
 > Answer four questions for each fix:
 >
 > 1. Does it close the finding, or only its symptom? Run the finding's experiment again
@@ -22,11 +65,33 @@ the head of the fixes — on those commits alone. Add to its dispatch:
 > 4. Does it introduce a defect of its own, or change behaviour that the code before
 >    the fixes had right?
 
-When a confirmed finding said no test pins a change, run its edit again on the fix
-commits' head: the suite must now go red.
+When a finding said no test pins a change, run its edit again on `HEAD`: the suite must
+now go red.
 
-There is no second reviewer, so every finding it returns is a singleton: trace each one
-yourself under the step 4 rules. Add `"fix_review"` to the ledger, with its findings in
-the shape of `findings`. Then stop. Do not open a third round — a fix that still fails
-after two goes is a design problem, and belongs in a conversation, not in another
-review.
+## 3. Verify, grade, record
+
+A and E have different jobs, so every finding is a singleton: settle each one yourself
+under the rules of step 4 of `SKILL.md`, and grade the survivors as step 5 says.
+
+Append the round to `fix_review` in the ledger:
+
+```json
+"fix_review": [
+  {"round": 2, "range": "<last reviewed head>..<HEAD>", "to": "<HEAD sha>",
+   "trigger": "coderabbit", "session": "<Claude Code session id>", "started": "<UTC>",
+   "agents": {"A": {"status": "ran", "findings": 2}, "E": {"status": "ran", "findings": 1}},
+   "findings": [{"id": "2.1", "agents": ["E"], "file": "a/b.md", "line": 12, "summary": "<one sentence>",
+     "provenance": "introduced", "confidence": "traced", "settled_by": "command",
+     "verdict": "accepted", "grade": "low", "decision": null}]}
+]
+```
+
+`trigger` is what wrote the range: `step 6`, `cleanup`, `coderabbit`, `pr-review`,
+`merge`, or one other word. Set each `decision` as the "Ledger" section of `SKILL.md`
+says.
+
+## 4. Fix
+
+Fix the confirmed findings before the push. Those fixes are the next range: review it
+too. A finding whose fix has failed two reviews is a design problem: stop fixing it,
+and take it to the human with both failure chains.

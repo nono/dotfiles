@@ -8,15 +8,13 @@
 
 - Solve the general case. Never special-case the inputs of the visible tests or benchmarks.
 
-- The only thing worse than a failing test is a reduction in test coverage.
+- Keep test coverage: when a change removes a test or a tested path, add a test that replaces it.
 
 - When fixing a bug, make the smallest change that solves the bug. Do not refactor unrelated code. Do not change public behavior outside this path. If you think a broader cleanup is warranted, describe it separately instead of implementing it.
 
 - For a performance change, measure the gain of each part of the change alone. Keep only the parts that give a measurable gain, and give the figures of each part in the PR body.
 
 - For a change to a Makefile, a CI workflow, a script or a hook, list in the PR body each check the old version ran and where the new version runs it. Then run the real target, not a stub, on a planted defect that each check must catch, such as an unused import, a line that is too long, or a finding only `go vet` reports.
-
-- Lint each change to a GitHub workflow, a composite action (`action.yml`) or `dependabot.yml` with `jactionlint <files>`. Fix each finding on the lines you changed, or give in the PR body why it stays.
 
 - Before you suggest a follow-up PR, examine if one more commit in the current PR can do it. Each PR costs the team a review. Do it in the current PR when the change is small, related to the PR, and does not delay the merge. Suggest a follow-up only when there is a good reason: the change is large, has a different risk, needs a different reviewer, or must wait for a decision or a deploy. Give that reason.
 
@@ -32,9 +30,7 @@
 
 ## Shell and File Writing
 
-- Do not write a whole file with a heredoc (`cat > f <<EOF`): use the Write tool, and `git commit -F <file>` for a multi-line commit message. A `python3 - <<'EOF'` edit is allowed when it asserts each match count (`assert s.count(a) == 1`) before it writes.
-
-- Read a file with the Read tool before you Edit it. `cat` or `head` does not count, and Edit fails with "File has not been read yet".
+- Write a multi-line commit message to a file with the Write tool, then run `git commit -F <file>`. A `python3 - <<'EOF'` edit asserts each match count (`assert s.count(a) == 1`) before it writes.
 
 - Always use absolute paths in Bash commands; do not rely on the current working directory persisting between calls.
 

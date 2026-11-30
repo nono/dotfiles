@@ -24,9 +24,10 @@ java = "temurin-21"
 "npm:@informalsystems/quint" = "latest"
 "npm:@alibaba-group/open-code-review" = "latest"
 "npm:markdownlint-cli2" = "latest"
+"npm:agent-browser" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pipx:pre-commit" = "latest"
-"github:nono/scut" = "v0.2.0"
+"github:nono/scut" = "v0.3.0"
 
 [env]
 TLA2TOOLS_JAR = "{{env.HOME}}/.local/share/tlaplus/tla2tools.jar"

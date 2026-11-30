@@ -10,7 +10,7 @@ not sure, and say how sure you are. You have a 30 minute budget.
 
 ## Searches
 
-Nine searches that a read of the added lines misses:
+Ten searches that a read of the added lines misses:
 
 - For each line the diff deletes or replaces, name the behaviour it enforced — a guard,
   an error path, a validation, a test case, a setup line of a test that stays. Do the
@@ -63,6 +63,15 @@ Nine searches that a read of the added lines misses:
   specs, under `src/app/generated/`) and `~/ts/lifty-firmware`. grep each for the old
   key. A reader that still needs it after the deploy is a candidate, unless the change
   still writes the old key.
+- For each wait in a test the diff adds or changes — a sleep, a timer, a deadline, a
+  poll, `Eventually`, a channel read with a timeout — name the event it must follow, and
+  the line that makes the order certain: a channel, a barrier, a callback, a lock. An
+  order that rests on timing alone is a candidate, flaky in CI or green with the bug in.
+  Look hardest at: a timer or deadline that starts before the setup ends; an assertion
+  that something did not happen, bounded by a sleep; a poll that can miss a short
+  window; a count that already meets `>= want` before the event; a global, hook or
+  singleton the test changes and restores before its goroutines end, or never. Prove
+  it: add a sleep at the slow step in your worktree, and run the test.
 
 When the diff adds or changes a design under `docs/design/`, its rules are the code.
 Run the sixth and seventh searches on them: for each closed set the design names — a
