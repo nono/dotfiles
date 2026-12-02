@@ -52,6 +52,9 @@ scut story view NNNN --fields name,description,comments,state,links,epic --comme
 
 `links` gives story IDs. Name them with `scut story view <id>… --fields id,name`.
 
+When the worktree has no `node_modules` and the repo has a `package-lock.json`, start
+`npm ci` in the background now, so it ends before step 3.
+
 Say back, in three lines, what the story asks for. If the story is ambiguous enough
 that two readings give different code, use `superpowers:brainstorming` before planning.
 
@@ -123,7 +126,8 @@ so there is nothing a reviewer has not seen. Go to STOP 3.
 
 Otherwise run step 7, which traces each finding and writes `fix_review` in the ledger.
 A finding that holds: fix it, re-run the affected tests, and run step 7 again on the
-new commit. One that does not: drop it, with a one-line reason you repeat at STOP 3.
+new commit, until step 7 ends the loop. One that does not: drop it, with a one-line
+reason you repeat at STOP 3.
 
 If the same code is still flagged after two rounds, stop fixing and revert the commit
 it comes from. When that is the `simplify` commit, revert it and say so at STOP 3.

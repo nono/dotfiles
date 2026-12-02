@@ -93,5 +93,17 @@ says.
 ## 4. Fix
 
 Fix the confirmed findings before the push. Those fixes are the next range: review it
-too. A finding whose fix has failed two reviews is a design problem: stop fixing it,
-and take it to the human with both failure chains.
+too, with three exceptions that end the loop:
+
+- **Prose only.** When every accepted finding of the round is prose (a comment, a
+  docstring, a test name, a commit message, the PR body), apply them and push. That
+  range gets no round of its own.
+- **Not caused by the range.** A finding that is `pre-existing` with respect to the
+  range, such as a twin of the fixed defect in other code, goes to the report as a
+  follow-up. Fix it only when the human says so, after the loop.
+- **Third round.** After three rounds for one trigger, stop and ask the human with
+  `AskUserQuestion`: another round, push as it is, or drop the fix. Give the open
+  findings of the last round.
+
+A finding whose fix has failed two reviews is a design problem: stop fixing it, and take
+it to the human with both failure chains.

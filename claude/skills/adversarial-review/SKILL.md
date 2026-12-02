@@ -116,8 +116,17 @@ for w in review-a review-b review-c review-e review-f; do git worktree add --det
 
 `<head>` is `HEAD` for a branch. For a PR, run `git fetch origin pull/<number>/head`
 first and use `FETCH_HEAD`. For uncommitted work, apply `git diff HEAD --binary` in each
-worktree, and copy the untracked files into it. Remove the worktrees when step 4 is
-done.
+worktree, and copy the untracked files into it.
+
+A new worktree has no untracked dependencies. When the user's tree has `node_modules`,
+link it into each worktree before the dispatch, with absolute paths:
+`ln -s <tree>/node_modules <scratchpad>/review-<letter>/node_modules`. The same goes for
+the `mutate` worktree of step 4.
+
+Remove the worktrees when step 4 is done: `git worktree remove --force` with each path
+written out in full, one literal path per worktree. It deletes the link, not its target,
+so no `rm` comes before it. The safety check of Claude Code blocks a removal whose path
+holds a shell variable. Then `git worktree list` shows none of yours.
 
 ### Migrations against the base tip
 
@@ -352,10 +361,12 @@ dropped ones too.
     "B": {"status": "failed", "reason": "codex exited 1"},
     "D": {"status": "skipped", "reason": "no state over steps"}
   },
+  "checklist": {"path": "<skill dir>/checklists/system-services.md",
+    "picked": [{"item": 3, "findings": [1]}, {"item": 11, "findings": []}]},
   "findings": [
     {"id": 1, "agents": ["A", "F"], "file": "a/b.go", "line": 640, "summary": "<one sentence>",
      "provenance": "introduced", "confidence": "traced", "settled_by": "agreement",
-     "verdict": "accepted", "checklist_item": null,
+     "verdict": "accepted",
      "grade": "high", "decision": null}
   ]
 }
@@ -368,7 +379,10 @@ dropped ones too.
   item of C's ranked list. Each item of C's list is one finding, dropped ones too.
 - `confidence`: as the reviewer gave it (`proved`, `traced`, `suspected`), or null.
 - `settled_by`: `agreement`, `command`, `fan-out`, or `none` for C's ranked list.
-- `checklist_item`: the item number F tagged the finding with, or null.
+- `checklist`: null when F got no checklist or did not run. `path` is the checklist F
+  got. `picked` has one entry per line of the `## Checklist` section of F's report, in
+  the same order; `[]` for `- none`. `findings` holds the ledger ids of the findings
+  that line names, after the merge, dropped ones too.
 - `verdict`: `accepted` or `dropped`. `grade`: `high`, `medium`, `low`, `pre-existing`,
   or null when dropped.
 

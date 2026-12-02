@@ -30,7 +30,7 @@
 
 ## Shell and File Writing
 
-- Write a multi-line commit message to a file with the Write tool, then run `git commit -F <file>`. A `python3 - <<'EOF'` edit asserts each match count (`assert s.count(a) == 1`) before it writes.
+- Write each new file with the Write tool: a commit message, a script, a prompt for an agent. A hook blocks `cat > <file> <<EOF` and `tee <file> <<EOF`. Commit with `git commit -F <file>`. A `python3 - <<'EOF'` edit asserts each match count (`assert s.count(a) == 1`) before it writes.
 
 - Always use absolute paths in Bash commands; do not rely on the current working directory persisting between calls.
 
