@@ -4,7 +4,9 @@
 
 - `claude-hooks bash`, PreToolUse on Bash: blocks `pgrep -f`/`pkill -f` whose pattern matches its own command text,
   `git stash` with no message, `git stash pop`, a soft or mixed `git reset` onto main, `cat > FILE <<EOF`, `gh run
-  watch` that polls more often than every 30 s, and a command that does not parse as bash. It finds these commands
+  watch` that polls more often than every 30 s, a command that does not parse as bash, and a test or build (`go test`,
+  `vitest`, `ng`, `npm test`, `npm run build`) in a worktree of the adversarial-review skill that does not go through
+  its `reviewrun`. It finds these commands
   behind wrappers such as `sudo`, `nice -n 19`, `xargs` or `watch`, and inside `bash -c`, `eval`, `env -S` and
   `flock -c`.
 - `claude-hooks jactionlint`, Stop: lints the GitHub workflows, composite actions, Dependabot files and Actions lock

@@ -66,3 +66,11 @@ systemctl --user daemon-reload
 systemctl --user enable --now english-coach.timer english-coach-archive.timer
 ```
 
+`systemd/agents.slice` holds the herdr panes, and so the Claude Code sessions and their
+tests, and caps their memory so they cannot push the desktop into swap:
+
+```
+cp systemd/agents.slice ~/.config/systemd/user/
+systemctl --user daemon-reload
+```
+

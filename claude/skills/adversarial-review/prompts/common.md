@@ -41,8 +41,10 @@ run a benchmark on both commits. Put the command, and the output lines that deci
 in the finding. Put the tree back before the next experiment:
 `git -C <worktree> checkout -- . && git -C <worktree> clean -fd`.
 
-Run each `go` and `quint` command through `reviewrun`, which adds `nice -n 19` and a
-memory cap, and logs what the command used:
+Run each test, build and `quint` command (`go test`, `vitest`, `ng`, `npm test`) through
+`reviewrun`, which adds `nice -n 19` and a memory cap, and logs what the command used.
+A hook refuses these commands in your worktree without it. Give all spec paths to one
+`vitest run`: each run costs about 2 GiB, whatever its file count:
 `<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- go test ...`.
 Without a resource log in the dispatch, leave out `-log`. Run the unit tests of named
 packages, with `-run` when you can. Run an integration test only by name, never a whole

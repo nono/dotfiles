@@ -22,8 +22,8 @@ done
 [[ $# -gt 0 ]] || { echo "usage: reviewrun [-log <file>] [-label <agent>] [-mem <size>] -- <command>..." >&2; exit 2; }
 
 if [[ -z "${inner:-}" ]]; then
-	if systemd-run --user --scope --quiet --collect true 2>/dev/null; then
-		exec nice -n 19 systemd-run --user --scope --quiet --collect -p "MemoryMax=$mem" -p MemorySwapMax=0 \
+	if systemd-run --user --scope --quiet --collect --slice-inherit true 2>/dev/null; then
+		exec nice -n 19 systemd-run --user --scope --quiet --collect --slice-inherit -p "MemoryMax=$mem" -p MemorySwapMax=0 \
 			-p OOMPolicy=continue -- "$0" -log "$log" -label "$label" --inner -- "$@"
 	fi
 fi

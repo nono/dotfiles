@@ -170,8 +170,8 @@ func TestBashBlocks(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			code, stderr := runBashHook(t, c.command)
-			if code != 2 || !strings.Contains(stderr, c.hint) {
-				t.Errorf("got exit %d, stderr %q; want exit 2 and %q", code, stderr, c.hint)
+			if code != 2 || !strings.Contains(stderr, c.hint) || !strings.HasPrefix(stderr, blockedPrefix) {
+				t.Errorf("got exit %d, stderr %q; want exit 2, %q and the prefix %q", code, stderr, c.hint, blockedPrefix)
 			}
 		})
 	}
@@ -279,6 +279,61 @@ func TestBashAllows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if code, stderr := runBashHook(t, command); code != 0 {
 				t.Errorf("got exit %d, stderr %q; want exit 0", code, stderr)
+			}
+		})
+	}
+}
+
+func TestBashReviewWorktree(t *testing.T) {
+	const (
+		tree = "/tmp/claude-1000/s/978512473459/scratchpad/review-a"
+		run  = "/home/nono/.claude/skills/adversarial-review/bin/reviewrun -log /r/resources.jsonl -label A -- "
+	)
+	cases := []struct {
+		name, cwd, command string
+		blocked            bool
+	}{
+		// blocked: a heavy command in a review worktree, without reviewrun
+		{"cd and npx vitest", "/home/nono/ts/x", "cd " + tree + " && npx vitest run src/a.spec.ts", true},
+		{"cwd and npx vitest", tree, "npx vitest run src/a.spec.ts", true},
+		{"cwd under the worktree", tree + "/src", "npx vitest run a.spec.ts", true},
+		{"mutate worktree", "/tmp/claude-1000/s/1/scratchpad/mutate", "npm test", true},
+		{"worktree without scratchpad", "/tmp/claude-1000/s/212855389294/review-f", "npx vitest run", true},
+		{"function under timeout and nice", tree, "run(){ timeout 300 nice -n 19 npx vitest run \"$@\"; }; run src/a", true},
+		{"node_modules bin", tree, "node_modules/.bin/vitest run src/a", true},
+		{"node runs vitest", tree, "node node_modules/.bin/vitest run", true},
+		{"ng test", tree, "npx ng test", true},
+		{"ng build direct", tree, "ng build", true},
+		{"npm run test:ci", tree, "npm run test:ci -- --maxWorkers=1", true},
+		{"npm --prefix run build", "/x", "npm --prefix " + tree + " run build", true},
+		{"npm exec vitest", tree, "npm exec -- vitest run", true},
+		{"npm run typecheck", tree, "npm run typecheck", true},
+		{"go test", tree, "go test -count=1 ./...", true},
+		{"go -C test", "/x", "go -C " + tree + " test ./...", true},
+		{"inside bash -c", tree, "bash -c 'npx vitest run'", true},
+		{"yarn script", tree, "yarn test:ci", true},
+		// allowed
+		{"through reviewrun", tree, run + "npx vitest run src/a.spec.ts", false},
+		{"reviewrun under cd", "/x", "cd " + tree + " && " + run + "go test ./...", false},
+		{"light command", tree, "git diff --stat && npx eslint src/a.ts", false},
+		{"npm run lint", tree, "npm run lint", false},
+		{"go vet", tree, "go vet ./...", false},
+		{"go build", tree, "go build ./...", false},
+		{"vitest outside review", "/home/nono/ts/ui-scratch", "npx vitest run src/a.spec.ts", false},
+		{"review in a file name", "/home/nono/ts/x", "npx vitest run src/review-a.spec.ts", false},
+		{"review-a outside a session dir", "/home/nono/review-a", "npm test", false},
+		{"review-ab is not a worktree", "/tmp/claude-1000/s/1/review-ab", "npm test", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			code, stderr := runHook(t, "bash", map[string]any{"tool_name": "Bash", "cwd": c.cwd,
+				"tool_input": map[string]string{"command": c.command}})
+			want := 0
+			if c.blocked {
+				want = 2
+			}
+			if code != want || (c.blocked && !strings.Contains(stderr, "reviewrun")) {
+				t.Errorf("got exit %d, stderr %q; want exit %d", code, stderr, want)
 			}
 		})
 	}

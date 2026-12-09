@@ -1,0 +1,12 @@
+[Unit]
+Description=herdr pane holders: Claude Code sessions and their tests
+
+# MemoryHigh alone pushes the slice into swap: above it the kernel reclaims the slice's pages,
+# and with no swap limit they go to swap (5.4 GiB on 2026-12-09). MemorySwapMax keeps the slice
+# in RAM; MemoryMax then lets the kernel kill the largest process of the slice (a vitest run or
+# an ng serve) before the host swaps. 22G leaves 8G of the 30G host to the desktop.
+[Slice]
+CPUWeight=10
+MemoryHigh=20G
+MemoryMax=22G
+MemorySwapMax=1G

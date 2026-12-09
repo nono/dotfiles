@@ -41,6 +41,10 @@ const (
 		"%d) to the command."
 	parseMsg = "The hook cannot parse this command as bash (%v). Bash runs the lines before a syntax error, so the " +
 		"hook does not let it through: fix the syntax."
+	reviewrunMsg = "This command runs a test or a build in a review worktree. Up to six reviewers run at once, and one " +
+		"vitest or ng run alone takes 2 GiB or more, so run it through reviewrun, which caps its memory and logs its " +
+		"peak: `<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- <command>`. Give all spec paths " +
+		"to one vitest run: each run pays the 2 GiB again."
 )
 
 // wrapper describes a command that runs the command named by its arguments.
@@ -91,12 +95,23 @@ var (
 	// Files that a redirect writes to without writing a file.
 	notFiles = map[string]bool{"/dev/null": true, "/dev/stdout": true, "/dev/stderr": true, "/dev/tty": true,
 		"/dev/fd/1": true, "/dev/fd/2": true}
+	// A worktree of the adversarial-review skill: <scratchpad>/review-<letter> or <scratchpad>/mutate, under the
+	// session directory of Claude Code.
+	reviewTree = regexp.MustCompile(`/claude-[0-9]+/\S*/(review-[a-z]|mutate)(/|$|[^A-Za-z0-9_-])`)
+	// Tools whose one run takes gigabytes of memory.
+	heavyTools = map[string]bool{"vitest": true, "ng": true, "playwright": true, "storybook": true, "jest": true}
+	// npm scripts that run one of heavyTools.
+	heavyScript = regexp.MustCompile(`^(test|build|start|storybook|typecheck|e2e)(:|$)`)
+	// Options of npm, pnpm and yarn that take their value as the next word.
+	npmValueOpts = map[string]bool{"--prefix": true, "-C": true, "--dir": true, "-w": true, "--workspace": true,
+		"--filter": true, "--cwd": true}
 )
 
 // runBash reads a PreToolUse event of the Bash tool and returns 2, with the reason on stderr, when its command
 // must not run.
 func runBash(stdin io.Reader, stderr io.Writer) int {
 	var event struct {
+		Cwd       string `json:"cwd"`
 		ToolInput struct {
 			Command string `json:"command"`
 		} `json:"tool_input"`
@@ -104,18 +119,24 @@ func runBash(stdin io.Reader, stderr io.Writer) int {
 	if err := json.NewDecoder(stdin).Decode(&event); err != nil {
 		return 0
 	}
-	c := checker{root: event.ToolInput.Command}
+	root := event.ToolInput.Command
+	c := checker{root: root, review: reviewTree.MatchString(event.Cwd+"/") || reviewTree.MatchString(root)}
 	msg := c.check(c.root, 0, false)
 	if msg == "" {
 		return 0
 	}
-	fmt.Fprintln(stderr, msg)
+	fmt.Fprintln(stderr, blockedPrefix+msg)
 	return 2
 }
 
+// blockedPrefix starts each block message. The hook blocks the whole command, so an agent that chained several
+// steps must know that none of them ran, the steps before the blocked one included.
+const blockedPrefix = "Blocked: nothing in this command ran, not even the steps before the blocked one. "
+
 // checker checks one command of the Bash tool.
 type checker struct {
-	root string // the whole command; the shell that runs it has it on its command line
+	root   string // the whole command; the shell that runs it has it on its command line
+	review bool   // the command runs in, or names, a worktree of the adversarial-review skill
 }
 
 // check returns why the first command of script that must not run is blocked, or "" when none is. lenient lets a
@@ -184,6 +205,9 @@ func (c checker) checkStmt(stmt *syntax.Stmt, stack []syntax.Node, depth int) st
 		return msg
 	}
 	name, rest := path.Base(args[i]), args[i+1:]
+	if c.review && heavy(name, rest) {
+		return reviewrunMsg
+	}
 	switch name {
 	case "pgrep", "pkill":
 		return c.checkPgrep(rest)
@@ -674,6 +698,50 @@ func checkHeredoc(name string, args []string, fds map[int]fdKind) string {
 		}
 	}
 	return ""
+}
+
+// heavy reports whether the command name with arguments args runs a test suite or a build that takes gigabytes of
+// memory: vitest, ng and the like, directly or through npx, npm or node, and `go test`. reviewrun is not heavy: it
+// caps what it runs.
+func heavy(name string, args []string) bool {
+	first := func(skipValues map[string]bool) (string, []string) {
+		for i := 0; i < len(args); i++ {
+			switch {
+			case skipValues[args[i]]:
+				i++
+			case !strings.HasPrefix(args[i], "-"):
+				return args[i], args[i+1:]
+			}
+		}
+		return "", nil
+	}
+	switch name {
+	case "go":
+		sub, _ := first(gitValueOpts)
+		return sub == "test"
+	case "npx", "pnpx", "bunx", "node":
+		tool, _ := first(nil)
+		return heavyTools[path.Base(tool)]
+	case "npm", "pnpm", "yarn":
+		sub, rest := first(npmValueOpts)
+		switch sub {
+		case "test", "t":
+			return true
+		case "exec", "x", "dlx":
+			return slices.ContainsFunc(rest, func(a string) bool { return heavyTools[path.Base(a)] })
+		case "run", "run-script":
+			script := ""
+			for _, a := range rest {
+				if !strings.HasPrefix(a, "-") {
+					script = a
+					break
+				}
+			}
+			return heavyScript.MatchString(script)
+		}
+		return name == "yarn" && heavyScript.MatchString(sub) // yarn runs a script without `run`
+	}
+	return heavyTools[name]
 }
 
 // splitOperands splits args into options and operands; the words after `--` are operands.
