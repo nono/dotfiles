@@ -2,11 +2,13 @@
 age
 diceware
 dstat
+earlyoom
 ghostty
 neovim
 ripgrep
 socat
 wl-clipboard
+zram-tools
 zsh
 zsh-syntax-highlighting
 

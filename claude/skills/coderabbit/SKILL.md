@@ -44,6 +44,10 @@ gh pr view --json number,headRefName,url
 ```
 If no PR: say so and stop.
 
+A PR whose base is not `main` gets no automatic review (`base_branches` in
+`.coderabbit.yaml`): its check shows `CodeRabbit skipping`. If the bot has not
+reviewed it yet, post `@coderabbitai review` and wait as in step 6.
+
 Keep the owner and repo for the API calls:
 ```sh
 gh repo view --json nameWithOwner -q .nameWithOwner

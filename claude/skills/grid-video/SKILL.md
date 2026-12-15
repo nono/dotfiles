@@ -12,8 +12,10 @@ the images built from the story's worktree, both on the lab VM, through `gridlab
 The workflow stops once on purpose, before the lab runs: a scenario you did not review
 is a video of the wrong thing, and a run holds the one lab for up to twenty minutes.
 
-The scenario format and the run are documented in `~/ts/tgx-deploy-dc/gridlab/README.md`;
-read it once per session. This skill restates only the composition rules.
+The scenario format and the run are documented in `/home/nono/ts/gridlab/gridlab/README.md`
+("Scenario file", "World subset", "Before/after run"). Read it once per session. This skill
+restates only the composition rules. The lab itself (its rules, its state, its failures) is the
+`gridlab` skill: invoke it before step 5.
 
 ```dot
 digraph grid_video {
@@ -44,7 +46,7 @@ digraph grid_video {
 
 ## Rules that stand
 
-- Never destroy or recreate the VM. Never run `gridlab stack reset` without asking first.
+- The lab rules of the `gridlab` skill.
 - Never write in a worktree. Write only under `~/ts/videos/<branch dir>/`.
 - `GHCR_TOKEN` stays in the environment: never print it, never pass it as a flag.
 - Absolute paths in every command. The harness keeps no shell variables between calls: the first two
@@ -149,7 +151,7 @@ Then write `$D/scenario.json` with the Write tool. Rules:
   ```sh
   jq -r '.[] | select(.id=="WorkBox BER2 (imported)") | .totes[] |
     "\(.tote_id) \(.grid_coordinates.x),\(.grid_coordinates.y) z\(.grid_coordinates.z)"' \
-    /home/nono/ts/tgx-deploy-dc/gridlab/lab/world_registry.json
+    /home/nono/ts/gridlab/gridlab/lab/world_registry.json
   ```
 
   PS1's modules sit at (3,-1), (4,-1), (5,-1). Stacks: (4,3) z 1..8, (7,2) z 1..8,
@@ -188,7 +190,8 @@ gridlab run --dry-run --worktree "${W:?}"
 
 A scenario error is your mistake: fix the file and check again, at most three rounds,
 then stop and show the error. `FAIL` lines, `lock held`, or any other exit 2 from the
-dry run: stop and show the output.
+dry run: stop and show the output. For `FAIL` lines, add the cause found with
+the `gridlab` skill.
 
 ## 6. STOP: the review card
 
@@ -272,7 +275,8 @@ Read `$D/run.exit`, then the phase markers of `$D/run.log` in order: `== guest b
 | 130 | any | interrupted | see below |
 | 0 | `.mp4` line | complete | manifest checks, then the report |
 
-Reset or guest failed: show the manifest summary when `$D/raw/<side>.json` exists and the
+Guest binary push failed, reset or guest failed: find the cause with
+the `gridlab` skill first. Reset or guest failed: show the manifest summary when `$D/raw/<side>.json` exists and the
 last 30 lines of the log, then ask: retry with `--skip-build` (images kept, about 5 min),
 edit the scenario (back to step 6), stop. Encode failed: `gridlab encode --dir "$D"` once,
 then the report, or the tail when it fails again. Interrupted: report the phase reached;
@@ -323,8 +327,8 @@ before      <t_end − t_start> s; ORD-1 COMPLETED at 96 s; ORD-2 INSUFFICIENT_S
 after       <t_end − t_start> s; ORD-1 COMPLETED at 95 s; ORD-2 COMPLETED at 158 s; timed out no;
             2 confirmations
 images      metascheduler gridlab/metascheduler-main:<sha12>, …
-frames      $D/frames/<name>-<T>s.png: <one line per half>
-            $D/frames/<name>-sheet.png: <one line per half>
+frames      $D/frames/<mp4 base>-<T>s.png: <one line per half>
+            $D/frames/<mp4 base>-sheet.png: <one line per half>
 verdict     before showed the bug: yes | no | not established — <evidence>
             after showed the fix:  yes | no | not established — <evidence>
 ```

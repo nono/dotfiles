@@ -32,7 +32,6 @@
 	autocorrect = prompt
 [diff]
 	renames = true
-	noprefix = true
 	algorithm = histogram
 [diff "exif"]
 	textconv = exiftool

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # reviewrun runs a command of an adversarial review under nice and a memory cap, and appends its wall time, CPU time,
-# memory peak and exit status to a resource log as one JSON line.
+# memory peak and exit status to a resource log as one JSON line. When the command ends, it stops each process the
+# command left behind, such as a server.
 #
 #   reviewrun [-log <file>] [-label <agent>] [-mem <size>] -- <command>...
 #
-# Without -log it records nothing. When systemd-run fails, as in the codex sandbox, the command runs without the cap,
-# and the log has no CPU time or memory peak.
+# Without -log it records nothing. When systemd-run fails, as in the codex sandbox, the command runs without the cap
+# or the cleanup, and the log has no CPU time or memory peak.
 set -uo pipefail
 
 log="" label="" mem="8G"
@@ -32,11 +33,28 @@ start=$(date +%s.%N)
 if [[ -n "${inner:-}" ]]; then "$@"; else nice -n 19 "$@"; fi
 status=$?
 end=$(date +%s.%N)
+
+# A server the command started (codex detaches its sandbox) survives the command and holds the scope open for ever.
+# Stop each process left in the scope. Read the list with builtins: a pipe would put its own processes in it.
+if [[ -n "${inner:-}" ]]; then
+	cg=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+	for sig in TERM KILL; do
+		mapfile -t pids <"$cg/cgroup.procs"
+		left=()
+		for pid in "${pids[@]}"; do [[ "$pid" == "$$" ]] || left+=("$pid"); done
+		[[ ${#left[@]} -gt 0 ]] || break
+		kill -"$sig" "${left[@]}" 2>/dev/null
+		[[ "$sig" == TERM ]] && for _ in {1..50}; do
+			mapfile -t pids <"$cg/cgroup.procs"
+			[[ ${#pids[@]} -le 1 ]] && break
+			sleep 0.1
+		done
+	done
+fi
 [[ -n "$log" ]] || exit "$status"
 
 cpu=null peak=null
 if [[ -n "${inner:-}" ]]; then
-	cg=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
 	usec=$(sed -n 's/^usage_usec //p' "$cg/cpu.stat" 2>/dev/null) && [[ -n "$usec" ]] && cpu=$(jq -n "$usec / 1e6")
 	peak=$(cat "$cg/memory.peak" 2>/dev/null) || peak=null
 fi
