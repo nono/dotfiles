@@ -48,8 +48,14 @@ A hook refuses these commands in your worktree without it. Give all spec paths t
 `<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- go test ...`.
 Without a resource log in the dispatch, leave out `-log`. Run the unit tests of named
 packages, with `-run` when you can. Run an integration test only by name, never a whole
-shard or package. Follow the repository's CLAUDE.md on what may not run at the same
-time.
+shard or package. When the repository has an integration target, run the test through
+it, as its `AGENTS.md` says:
+`<skill dir>/bin/reviewrun ... -- make integration-test SHARDS=<shard> RUN='^TestName$'`.
+`scripts/integration-tests.sh --dry-run` shows the shard of each package. Follow the
+repository's CLAUDE.md on what may not run at the same time.
+
+Write each file with the Write tool, and commit with `git commit -F <file>`. A hook
+refuses a heredoc that writes a file.
 
 ## Outside systems
 

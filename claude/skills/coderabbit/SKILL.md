@@ -239,12 +239,12 @@ days. The author's other PRs spend it too, so the stated wait can grow.
 3. Arm a watch until the wait ends.
 4. Post `@coderabbitai review` on the PR.
 5. Watch the check and the summary comment, as above.
-6. A "Review rate limited" reply means the bot refused the trigger: read the summary
-   comment again for the new wait, and go to 2. Every reply to the command, a
-   successful one too, ends with "applicable only when automatic reviews are paused".
-   That footer is not the reason for a refusal.
+6. A "Review rate limited" reply means the bot refused the trigger: stop the loop, go
+   to step 8, and give the new wait from the summary comment. Post the next trigger
+   only after a new push. Every reply to the command, a successful one too, ends with
+   "applicable only when automatic reviews are paused". That footer is not the reason
+   for a refusal.
 
-After two refused triggers, stop the loop and tell the user. Do not poll for hours.
 Never enable usage-based billing to skip the wait.
 
 ## 7. Stop
@@ -255,7 +255,8 @@ Stop the loop at the first of these:
 - every new comment of the round was wrong or out of scope, so you pushed nothing;
 - you finished round 2;
 - the wait for the new review timed out;
-- the user chose to stop at a rate limit.
+- the user chose to stop at a rate limit;
+- the bot refused a trigger after the wait.
 
 Never stop because the remaining comments look small. Nitpicks are comments too:
 fix them or reject them with a reason.

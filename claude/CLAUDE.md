@@ -32,6 +32,8 @@
 
 - Write each new file with the Write tool: a commit message, a script, a prompt for an agent. A hook blocks `cat > <file> <<EOF` and `tee <file> <<EOF`. Commit with `git commit -F <file>`. A `python3 - <<'EOF'` edit asserts each match count (`assert s.count(a) == 1`) before it writes.
 
+- Before you start a command that runs more than 10 minutes, give its expected duration and the time it ends. Take the duration from a measured run: an earlier run, a CI job time or a resource log. Without one, say that you do not know it. When asked for progress, give the done and the remaining work as counts, such as tests or shards.
+
 - Always use absolute paths in Bash commands; do not rely on the current working directory persisting between calls.
 
 - If a tool that is not installed can help, ask me to install it. Give the `apt` or `mise` command. Do not install it yourself.

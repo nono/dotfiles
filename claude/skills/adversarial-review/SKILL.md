@@ -54,6 +54,17 @@ Find the PR body. For a PR, save `gh pr view <number> --json body -q .body` to
 `<scratchpad>/pr-body.md`. For work that is not a PR yet, use the draft body the caller
 passed as a path. None: say so in the report — E then audits the code's prose alone.
 
+Find the human reviews, for step 4. For a PR, save the reviews and the line comments
+that a person, not a bot, left on it to `<scratchpad>/human-reviews.json`:
+
+```sh
+{ gh api --paginate "repos/{owner}/{repo}/pulls/<number>/reviews" \
+    --jq '.[] | select(.user.type != "Bot" and .body != "") | {login: .user.login, body}'
+  gh api --paginate "repos/{owner}/{repo}/pulls/<number>/comments" \
+    --jq '.[] | select(.user.type != "Bot") | {login: .user.login, path, line, body}'
+} > <scratchpad>/human-reviews.json
+```
+
 Find the PRs that can use this change, for C: for a PR, the other open PRs of its
 author, `gh pr list --author <login> --state open --json number,title`. None, or no PR:
 C checks the repository alone.
@@ -204,6 +215,10 @@ finding, even if the wording differs.
   the test, or when an edit of the code it checks turns that test red and leaves every
   other test green: run that edit as under "A test pins nothing" below.
 
+Then read `<scratchpad>/human-reviews.json`. Take out of the pool each finding that a
+human review already gives: the same defect at the same place. Keep it for the report.
+A different defect at the same line stays in the pool.
+
 Every singleton gets settled, one way or the other. Do not drop one because it sounds
 unlikely. Sort them first: a command answers some of them, and only the rest need a
 second reader.
@@ -324,6 +339,9 @@ against one that saw what the others missed.
 
 Then, below, the singletons you dropped and why — `[agent]` and one line each, so the
 human can overrule you.
+
+Then the findings a human review already gives (step 4) — `[agent]`, the reviewer's
+login and one line each.
 
 When the target is a PR someone else opened (the author check of step 1), the report
 ends the review: ask no question, and close with one line that offers to post the high

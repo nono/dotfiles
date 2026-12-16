@@ -14,3 +14,4 @@ https://github.com/quint-co/quint/tree/main/skills
 https://open-codereview.ai/docs/delegate
 https://agent-browser.dev/skills
 https://www.aihero.dev/skills-retro
+https://ponytail.dev/#install

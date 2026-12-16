@@ -1,95 +1,73 @@
 # Lab health
 
-Read this when the gridlab lab fails: `gridlab stack reset` ends with `not ready after 1m0s`, `gridlab vm status`,
+Read this when the gridlab lab fails: `gridlab stack reset` refuses or ends with `not ready`, `gridlab vm status`,
 `gridlab stack status` or `gridlab run --dry-run` prints a `FAIL` line, or a run fails in its guest binary or reset
-phase. The faults hide each other: check every cause, in this order, and fix the first one you find.
+phase. The faults hide each other: check every cause, in this order.
 
 Each fix that resets the stack needs the operator's word first (rule of the skill).
 
-## 1. Read the cause
+## 1. Read what the tool says
+
+`gridlab vm status` checks the VM, ghcr, the stack and the binary, and notes an active override. A failed
+`stack reset` prints the last `panic:` line of each service that did not start. For a service that fails later:
 
 ```sh
-gridlab stack logs world-state 2>&1 | grep -m1 'panic:'
+gridlab stack logs <service> 2>&1 | grep 'panic:' | tail -1
 ```
 
-Do the same for the service that `stack status` names. Read only the panic line: the full log is tens of KB.
+Read only the panic line: the full log is tens of KB.
 
-## 2. Stale binary
+## 2. Stale binary (`FAIL binary built from the source`)
 
-`~/.local/bin/gridlab` embeds the lab files (`lab/world_registry.json`, `env.lab`, `settings.json`). A commit on
-`feat/gridlab` changes nothing until a rebuild.
+`~/.local/bin/gridlab` embeds the lab files (`lab/world_registry.json`, `env.lab`, `settings_overlay.json`): a commit
+changes nothing until a rebuild. The check prints the rebuild command. The source is `$GRIDLAB_SRC`, else
+`~/ts/tgx-deploy-dc/gridlab`, else the one worktree of tgx-deploy-dc that holds `gridlab/go.mod`; two such worktrees
+make it fail until `GRIDLAB_SRC` names one.
 
-```sh
-go version -m /home/nono/.local/bin/gridlab | grep vcs.revision
-git -C /home/nono/ts/gridlab rev-parse HEAD
-```
+## 3. Drift from the checkout (`FAIL lab files match the checkout`, or `stack sync` refuses)
 
-They differ: `cd /home/nono/ts/gridlab/gridlab && go build -o /home/nono/.local/bin/gridlab .`
+`~/ts/tgx-deploy-dc` added a compose variable, a compose service, or a `*_url` on a host other than
+`tmplt-integration`. The detail names each one and the file to change. A new service gets a decision: run it
+(`stack.Services`, and turn on its UI health check in `lab/settings_overlay.json`) or skip it
+(`stack.SkippedServices`). Ask the operator when the choice is not clear. Commit, rebuild (item 2), `stack sync`.
 
-The source is the worktree `/home/nono/ts/gridlab` (branch `feat/gridlab`). `~/ts/tgx-deploy-dc` is on another
-branch and has no `gridlab/` folder. `gridlab run` and `vm provision` build the guest binary from
-`<ts-dir>/tgx-deploy-dc/gridlab`, so they fail at `== guest binary` until that path is fixed.
+`note: host checkout now at …` means the copy is older than the checkout: the stack does not run the current
+compose files until `gridlab stack sync`.
 
-## 3. Leftover override
+## 3b. Lab IdP (`FAIL idp …`, `FAIL claims-target configured`)
 
-`stack reset` keeps the `docker-compose.gridlab.yml` that a previous session installed, and says nothing. Its
-branch images then run in the next session.
+- `idp certificate valid 14+ days`: run `gridlab idp cert`. It needs the 1Password app unlocked: ask the operator.
+- `idp keys from the services' network`: Zitadel or Caddy is down, or Caddy lost its alias. Read
+  `gridlab stack logs zitadel` and `caddy`, then run `gridlab idp setup`, which checks each step and keeps the data.
+- `claims-target configured`: the bootstrap did not run or did not converge. Run `gridlab idp setup`.
 
-```sh
-incus exec gridlab -T -- docker ps --format '{{.Names}} {{.Image}}'
-```
+## 4. Override (`note: override active, not main`)
 
-An image `gridlab/<service>-main:<tag>` outside a run of yours is a leftover: reset with `--override none`.
-When you install an override yourself outside `gridlab run` (a smoke check with a branch image), reset with
-`--override none` when you are done.
+A `gridlab run` leaves its after-side images, or a session left a branch image. A plain `stack reset` removes the
+override; `--override keep` keeps it. When you install an override yourself (a smoke check with a branch image),
+run `stack reset` when you are done.
 
-## 4. Stale images
-
-`stack reset` does not pull. Compare the `CreatedAt` of the `main:latest` images with the date of main:
-
-```sh
-incus exec gridlab -T -- docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' | grep main:latest
-incus exec gridlab -T -- su - ubuntu -c 'cd /home/ubuntu/tgx-deploy-dc && docker compose -f docker-compose.yml pull'
-```
-
-A pull that times out is item 6.
-
-## 5. Registry drift
+## 5. Refused registry (`refuses N world(s) of the registry; the stack is unchanged`)
 
 The lab runs `main:latest`, and main changes the world schema (sc-5566 refused `grid.gaps`; a restock module that
-reuses a pick module ID is refused). `world-state` stops at the first bad world, so test each world alone. The image
-loads the registry before MQTT: a panic about `MQTT_BROKER_USERNAME` means the world loads.
+reuses a pick module ID is refused). The reset lists each bad world and stops before it touches the stack.
+`gridlab world check [--world FILE]` runs the same check alone.
 
-```sh
-S=<scratch dir>; R=/home/nono/ts/gridlab/gridlab/lab/world_registry.json; n=$(jq length "$R")
-for i in $(seq 0 $((n-1))); do mkdir -p "$S/worlds/$i"; jq "[.[$i]]" "$R" > "$S/worlds/$i/world_registry.json"; done
-tar -C "$S" -cf - worlds | incus exec gridlab -T -- sh -c 'rm -rf /tmp/worlds && tar -C /tmp -xf - && chmod -R a+rwX /tmp/worlds'
-for i in $(seq 0 $((n-1))); do
-  echo "$(jq -r ".[$i].id" "$R") => $(incus exec gridlab -T -- timeout 10 docker run --rm -e TMPLT_WS_SAVE_FOLDER=./data/ \
-    -v /tmp/worlds/$i:/data ghcr.io/template-systems/world-state-main:latest 2>&1 | grep -m1 -o 'panic: .*' | cut -c1-200)"
-done
-incus exec gridlab -T -- rm -rf /tmp/worlds
-```
+To unblock now, without a commit: `jq` the bad worlds out of the registry into a file and run
+`gridlab stack reset --world <file> --world-id "WorkBox BER2 (imported)"`. The lasting fix is a commit to
+`lab/world_registry.json` in the source, then a rebuild (item 2). Ask the operator before you drop or change a world.
 
-To unblock now, without a commit: `jq` the bad worlds out into a file and run
-`gridlab stack reset --world <file> --world-id "WorkBox BER2 (imported)" --override none`. The lasting fix is a
-commit to `lab/world_registry.json` on `feat/gridlab`, then a rebuild (item 2). Ask the operator before you drop
-or change a world.
+## 6. Failed pull (`pull the main images (the stack is unchanged)`)
 
-## 6. No egress from the VM
+A timeout is item 7. Do not reset with `--no-pull` to get around it: mismatched `main:latest` images crash
+services.
 
-```sh
-incus exec gridlab -T -- curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://ghcr.io/v2/
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://ghcr.io/v2/
-```
+## 7. No egress from the VM (`FAIL ghcr reachable`)
 
-401 is reachable. Host 401 and VM timeout: Docker on the host sets `FORWARD DROP` for IPv4 and drops the traffic of
-`incusbr0` (seen after a host reboot). Tell the operator the host fix, which needs sudo: `ip-forward-no-drop` in
-`/etc/docker/daemon.json`, or `DOCKER-USER` accept rules for `incusbr0`, which a reboot loses. Do not fall back
-to the local images: mismatched `main:latest` images crash services.
+The check names the host fix. Docker on the host sets `FORWARD DROP` for IPv4 and drops the traffic of `incusbr0`
+(seen after a host reboot). The fix needs sudo: tell the operator.
 
 ## Done when
 
-`gridlab stack status` prints `ok` on its four checks, and
-`incus exec gridlab -T -- docker ps --format '{{.Image}}'` shows only `main:latest` images, or the override you
-installed on purpose.
+`gridlab vm status` prints `ok` on every check, no `host checkout now at` note, and no override note, or the override
+you installed on purpose.
