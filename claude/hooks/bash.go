@@ -45,6 +45,9 @@ const (
 		"vitest or ng run alone takes 2 GiB or more, so run it through reviewrun, which caps its memory and logs its " +
 		"peak: `<skill dir>/bin/reviewrun -log <resource log> -label <your letter> -- <command>`. Give all spec paths " +
 		"to one vitest run: each run pays the 2 GiB again."
+	verifyMsg = "Two `npm run verify` at once slow each other until tests time out, and other sessions run it too. In " +
+		"the worktree, run `tgx-verify [check]...` in the background: it runs the same checks, waits while another " +
+		"run is active, and logs the memory peak."
 )
 
 // wrapper describes a command that runs the command named by its arguments.
@@ -137,6 +140,7 @@ const blockedPrefix = "Blocked: nothing in this command ran, not even the steps 
 type checker struct {
 	root   string // the whole command; the shell that runs it has it on its command line
 	review bool   // the command runs in, or names, a worktree of the adversarial-review skill
+	remote bool   // the command runs on another host, through ssh
 }
 
 // check returns why the first command of script that must not run is blocked, or "" when none is. lenient lets a
@@ -200,11 +204,41 @@ func (c checker) checkStmt(stmt *syntax.Stmt, stack []syntax.Node, depth int) st
 	for i, w := range call.Args {
 		args[i] = wordString(w)
 	}
+	if len(args) == 0 && mentionsProd(nil, call.Assigns) {
+		return fmt.Sprintf(prodFixMsg, "a variable holds the address of a production host. Write the address in the "+
+			"command that uses it")
+	}
 	i, msg := c.commandIndex(args, depth)
 	if i < 0 {
 		return msg
 	}
 	name, rest := path.Base(args[i]), args[i+1:]
+	switch name {
+	case "ssh":
+		return c.checkSSH(rest, depth)
+	case "scp", "rsync":
+		return checkCopy(name, rest)
+	case "curl":
+		if mentionsProd(rest, call.Assigns) || slices.ContainsFunc(rest, prodBare.MatchString) {
+			if !curlReadOnly(rest, false) {
+				return prodBlock("this request can change data: only GET and HEAD without a body may go there")
+			}
+			return ""
+		}
+	case "sftp", "sshfs", "mosh", "ssh-copy-id":
+		if slices.ContainsFunc(rest, prodDest.MatchString) {
+			return prodBlock(fmt.Sprintf("`%s` can write to it", name))
+		}
+	}
+	if mentionsProd(args[i:], call.Assigns) {
+		return prodBlock("this command reaches it without ssh, so the hook cannot check it")
+	}
+	if c.remote && name != "eval" && !shells[name] {
+		return "" // the local checks do not apply on another host
+	}
+	if runsVerify(name, rest) {
+		return verifyMsg
+	}
 	if c.review && heavy(name, rest) {
 		return reviewrunMsg
 	}
@@ -742,6 +776,19 @@ func heavy(name string, args []string) bool {
 		return name == "yarn" && heavyScript.MatchString(sub) // yarn runs a script without `run`
 	}
 	return heavyTools[name]
+}
+
+// runsVerify reports whether the command name with arguments args runs the `verify` script of tgx-ui.
+func runsVerify(name string, args []string) bool {
+	_, operands := splitOperands(args)
+	switch name {
+	case "npm", "pnpm", "yarn":
+		i := slices.IndexFunc(operands, func(a string) bool { return a == "run" || a == "run-script" })
+		return i >= 0 && i+1 < len(operands) && operands[i+1] == "verify"
+	case "node":
+		return len(operands) > 0 && strings.HasSuffix(operands[0], "scripts/verify/check-pr-review.mjs")
+	}
+	return false
 }
 
 // splitOperands splits args into options and operands; the words after `--` are operands.

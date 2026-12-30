@@ -48,7 +48,7 @@ Decide who runs. Write each skip in the report header as `X = skipped (<reason>)
 | B | `command -v codex` fails |
 | C | the target is a PR someone else opened: `gh pr view <number> --json author -q .author.login` differs from `gh api user -q .login` |
 | D | `command -v quint` fails, or you cannot name two actors that change the same state in the diff — goroutines, handlers, services, plans, retries, or publishers to one consumer, whose order of delivery is then the shared state. Write the actors and the state in D's dispatch |
-| F | `command -v ocr` fails, or `ocr delegate preview --from <base> --to <head>` lists no reviewable file |
+| F | `command -v ocr` fails, or `ocr delegate preview --from <base> --to <head>` lists no reviewable file and the diff shows no trigger of the checklist (found below). `ocr` leaves out tests; the checklist covers them |
 
 Find the PR body. For a PR, save `gh pr view <number> --json body -q .body` to
 `<scratchpad>/pr-body.md`. For work that is not a PR yet, use the draft body the caller
@@ -129,8 +129,9 @@ for w in review-a review-b review-c review-e review-f; do git worktree add --det
 first and use `FETCH_HEAD`. For uncommitted work, apply `git diff HEAD --binary` in each
 worktree, and copy the untracked files into it.
 
-A new worktree has no untracked dependencies. When the user's tree has `node_modules`,
-link it into each worktree before the dispatch, with absolute paths:
+A new worktree has no untracked dependencies. Link each `node_modules` of the user's
+tree, or of the main checkout when that tree has none, into each worktree before the
+dispatch, with absolute paths. One can sit in a subdirectory, such as `e2e/`:
 `ln -s <tree>/node_modules <scratchpad>/review-<letter>/node_modules`. The same goes for
 the `mutate` worktree of step 4.
 
@@ -179,7 +180,7 @@ For B, write the dispatch to `<scratchpad>/review-b-prompt.md` with the Write to
 start this with `run_in_background: true`, in the same message as the `Agent` calls:
 
 ```sh
-<skill dir>/bin/reviewrun -log <review dir>/resources.jsonl -label B -- timeout 15m \
+<skill dir>/bin/reviewrun -log <review dir>/resources.jsonl -label B -- timeout 40m \
   codex exec --model gpt-6.2-sol -c model_reasoning_effort=medium \
   --sandbox workspace-write -c sandbox_workspace_write.network_access=true \
   --add-dir "$(go env GOCACHE)" -C <scratchpad>/review-b \
@@ -239,6 +240,8 @@ Certain, fast, and not a matter of opinion. One pass, before any fan-out:
   ```
   Green under the edit: the finding holds, and the report says the mutation ran. Red: a
   test does pin the path — drop it, and name the test.
+  Run only the suites that reach the edited code: a whole folder of specs can take
+  minutes. For a component, `git grep -l` its class and its selector to find them.
 - **Provenance** — agents disagree, or the tag decides which section the finding lands
   in. Read the merge-base version of the file.
 - **Nothing handles this** — a missing error check, an unread return, a caller that
@@ -302,10 +305,9 @@ reviewer:
 Grade on the chain, not on how much the code annoys you. C's ranked list is low by
 construction; grade only what came through the pool.
 
-A change no test pins is medium when the unpinned path changes stored state, an output,
-an API response or a published message, or carries a spec criterion: the second event is
-the change that breaks it unseen. Otherwise it is low. A false claim in prose is low,
-unless a reader who trusts it writes a defect — then grade that chain.
+A change no test pins is low, whatever the unpinned path does: the code is right today. A
+false claim in prose is low, unless a reader who trusts it writes a defect — then grade
+that chain.
 
 A reader that breaks at the deploy of this change — in another repository, or a service
 on an older image — is high: the deploy is not a second event. It is lower only when a

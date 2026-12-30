@@ -94,7 +94,8 @@ binds {
         spawn "dms" "ipc" "call" "mpris" "next";
     }
 
-    // === Brightness Controls ===
+    // === Screen ===
+	XF86Calculator { spawn "ddcutil" "setvcp" "60" "0x0f"; }
     XF86MonBrightnessUp allow-when-locked=true {
        spawn "dms" "ipc" "call" "brightness" "increment" "5" "";
     }

@@ -19,15 +19,16 @@ ocr delegate preview --repo <worktree> --from <base> --to HEAD -f json
 ocr delegate rule --repo <worktree> --from <base> --to HEAD -f json <file>...
 ```
 
-Give `rule` every path of `reviewable_files` from `preview`. Review those files only:
-`ocr` leaves out the rest on purpose, tests included. You may still read any file, a test
-too, to decide a finding.
+Give `rule` every path of `reviewable_files` from `preview`. Review those files only
+against the rules: `ocr` leaves out the rest on purpose, tests included. The checklist
+below covers every changed file. You may read any file to decide a finding.
 
 `rule` groups the files by the rules that apply to them. When a rule names a tool, such
 as `file_read` or `code_search`, use your own tool for the same job.
 
-When `preview` lists no reviewable file, or a command fails, say so in your report, give
-the command and its output, and stop.
+When `preview` lists no reviewable file, or a command fails, say so in your report and
+give the command and its output. Then do the checklist alone, or stop when the dispatch
+gives none.
 
 ## Review
 
@@ -47,7 +48,7 @@ sets: the rules take the place of the others.
 
 When the dispatch gives a checklist file, read it after the rules. Each item has a
 trigger, a question, and the past defects that caused it. Pick each item whose trigger
-you see in the diff, and only those. Answer its question for the changed code and for
+you see in the diff, in any changed file, tests included, and only those. Answer its question for the changed code and for
 the code it calls, old code too: the checklist exists for defects that a diff leaves in
 place. Report each defect the way "What to report" asks.
 

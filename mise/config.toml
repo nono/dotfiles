@@ -28,6 +28,7 @@ java = "temurin-21"
 "pypi:check-jsonschema" = "latest"
 "pipx:pre-commit" = "latest"
 "github:nono/scut" = "v0.3.0"
+gitleaks = "latest"
 
 [env]
 TLA2TOOLS_JAR = "{{env.HOME}}/.local/share/tlaplus/tla2tools.jar"

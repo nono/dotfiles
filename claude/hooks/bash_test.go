@@ -339,6 +339,33 @@ func TestBashReviewWorktree(t *testing.T) {
 	}
 }
 
+func TestVerifyGoesThroughTgxVerify(t *testing.T) {
+	for command, blocked := range map[string]bool{
+		"npm run verify": true,
+		"cd /x && npm run -s verify > /x/log 2>&1; echo $?": true,
+		"npm run verify -- vitest build":                    true,
+		"npm --prefix /x run verify":                        true,
+		"timeout 900 nice npm run verify":                   true,
+		"node scripts/verify/check-pr-review.mjs build":     true,
+		"tgx-verify":                                   false,
+		"tgx-verify vitest build":                      false,
+		"npm run build -- verify":                      false,
+		"npm run verify:other":                         false,
+		"grep -n 'npm run verify' AGENTS.md":           false,
+		"npx vitest run scripts/verify/gates.spec.mjs": false,
+	} {
+		event, err := json.Marshal(map[string]any{"cwd": "/x", "tool_input": map[string]string{"command": command}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stderr strings.Builder
+		code := runBash(strings.NewReader(string(event)), &stderr)
+		if (code == 2) != blocked || blocked && !strings.Contains(stderr.String(), "tgx-verify") {
+			t.Errorf("%q: exit %d, stderr %q; want blocked %v", command, code, stderr.String(), blocked)
+		}
+	}
+}
+
 func TestUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"nope"}, {"bash", "extra"}} {
 		var stderr strings.Builder

@@ -39,7 +39,8 @@ The dispatch gives you your own worktree, at the head of the change (D gets none
 should catch and run the suite; write the test that shows the race or the wrong output;
 run a benchmark on both commits. Put the command, and the output lines that decide it,
 in the finding. Put the tree back before the next experiment:
-`git -C <worktree> checkout -- . && git -C <worktree> clean -fd`.
+`git -C <worktree> checkout -- . && git -C <worktree> clean -fd -e node_modules`. Each
+`node_modules` there is a link to the user's tree: write nothing in it.
 
 Run each test, build and `quint` command (`go test`, `vitest`, `ng`, `npm test`) through
 `reviewrun`, which adds `nice -n 19` and a memory cap, and logs what the command used.

@@ -39,19 +39,21 @@ Write the diff command the reviewers get:
 
 ## 2. Dispatch
 
-Two agents, in one message: A (`adversarial-reviewer`) and E
-(`adversarial-claim-auditor`). Each gets a fresh worktree at `HEAD`, and the dispatch of
-step 3 of `SKILL.md`, with the diff command above and `<last reviewed head>` as the
-merge base. E also gets the PR body.
+A (`adversarial-reviewer`) reviews each round. E (`adversarial-claim-auditor`) runs once
+per loop, when A's rounds are done: see "Audit the prose" below. A loop is the rounds of
+one trigger.
+
+Each agent gets a fresh worktree at `HEAD`, and the dispatch of step 3 of `SKILL.md`,
+with the diff command above and `<last reviewed head>` as the merge base.
 
 The findings the range is meant to close are the confirmed findings of step 6, or the
-comments the commits answer, each quoted with your verdict. Add to both dispatches:
+comments the commits answer, each quoted with your verdict. Add to the dispatch:
 
 > Review the fix commits of <range>. These are the findings they are meant to close:
 >
 > <the findings, quoted, each with its experiment or failure chain>
 
-Add to A's dispatch:
+Also add to A's dispatch:
 
 > Answer four questions for each fix:
 >
@@ -70,7 +72,7 @@ now go red.
 
 ## 3. Verify, grade, record
 
-A and E have different jobs, so every finding is a singleton: settle each one yourself
+One agent runs at a time, so every finding is a singleton: settle each one yourself
 under the rules of step 4 of `SKILL.md`, and grade the survivors as step 5 says.
 
 Append the round to `fix_review` in the ledger:
@@ -79,8 +81,8 @@ Append the round to `fix_review` in the ledger:
 "fix_review": [
   {"round": 2, "range": "<last reviewed head>..<HEAD>", "to": "<HEAD sha>",
    "trigger": "coderabbit", "session": "<Claude Code session id>", "started": "<UTC>",
-   "agents": {"A": {"status": "ran", "findings": 2}, "E": {"status": "ran", "findings": 1}},
-   "findings": [{"id": "2.1", "agents": ["E"], "file": "a/b.md", "line": 12, "summary": "<one sentence>",
+   "agents": {"A": {"status": "ran", "findings": 1}},
+   "findings": [{"id": "2.1", "agents": ["A"], "file": "a/b.go", "line": 12, "summary": "<one sentence>",
      "provenance": "introduced", "confidence": "traced", "settled_by": "command",
      "verdict": "accepted", "grade": "low", "decision": null}]}
 ]
@@ -92,12 +94,12 @@ says.
 
 ## 4. Fix
 
-Fix the confirmed findings before the push. Those fixes are the next range: review it
-too, with three exceptions that end the loop:
+Fix the confirmed findings before the push. Those fixes are the next range: A reviews it
+too. A's rounds are done when a round confirms no finding, or by one of three exceptions:
 
 - **Prose only.** When every accepted finding of the round is prose (a comment, a
-  docstring, a test name, a commit message, the PR body), apply them and push. That
-  range gets no round of its own.
+  docstring, a test name, a commit message, the PR body), apply them. That range gets no
+  round of its own.
 - **Not caused by the range.** A finding that is `pre-existing` with respect to the
   range, such as a twin of the fixed defect in other code, goes to the report as a
   follow-up. Fix it only when the human says so, after the loop.
@@ -107,3 +109,14 @@ too, with three exceptions that end the loop:
 
 A finding whose fix has failed two reviews is a design problem: stop fixing it, and take
 it to the human with both failure chains.
+
+### Audit the prose
+
+When A's rounds are done, and before the push, dispatch E once on the whole loop: build
+the diff command as section 1 says, from the last reviewed head at the start of the loop
+to `HEAD`. Give it the PR body. Skip E when the human chose to drop the fix.
+
+Settle and grade E's findings as section 3 says, and add E to `agents` and its findings
+to `findings` of the last round. Set that round's `to` to the head E reviewed. Apply the
+prose findings and push: they get no round. When a fix of E's findings changes code, A
+reviews that range as one more round; E does not run again.
