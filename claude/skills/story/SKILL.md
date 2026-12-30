@@ -52,38 +52,43 @@ scut story view NNNN --fields name,description,comments,state,links,epic --comme
 
 `links` gives story IDs. Name them with `scut story view <id>… --fields id,name`.
 
+Then make sure you are in the story's own worktree, before any edit:
+
+- The current branch has the story ID: stay here.
+- `git worktree list` shows a branch with the story ID: work there.
+- Neither: `git fetch origin`, then create `~/ts/<NNNN>` from `origin/main`, with the
+  branch name that Shortcut gives the story (`scut` skill). Local `main` can be out of
+  date. When the path is taken by another repo's worktree, add a suffix: `<NNNN>-ui`.
+
 When the worktree has no `node_modules` and the repo has a `package-lock.json`, start
 `npm ci` in the background now, so it ends before step 3.
 
 Say back, in three lines, what the story asks for. If the story is ambiguous enough
-that two readings give different code, use `superpowers:brainstorming` before planning.
+that two readings give different code, use the `brainstorm` skill before planning.
 
 ## 2. Plan
 
-Read the code the story touches before writing a line of the plan. Use
-`superpowers:writing-plans`.
+Read the code the story touches before writing a line of the plan.
 
 The plan states: the change, file by file; the edge cases it handles; what proves it
 works (which tests, new or existing); and what you deliberately leave out. Name the
 risks you found in the code, not generic ones.
 
 **STOP 1.** Ask with `AskUserQuestion`: approve, revise, or change the approach. Offer
-subagent-driven execution as an option when the plan's tasks are independent — then
-follow `superpowers:subagent-driven-development`.
+one subagent per task as an option when the plan's tasks are independent.
 
 ## 3. Implement and test
 
 Follow the repo's own instructions for style, tests and line length — read its
 `AGENTS.md` or `CLAUDE.md`, and the nested ones in each directory you change. Use
-`superpowers:test-driven-development` for new behaviour.
+the `tdd` skill for new behaviour.
 
 Run the repo's checks, and the integration shards that cover the packages you touched.
 When those instructions name a harness for a file you changed (in system-services, the
 tote batch move harness, `make tbm-replay`), run it, and put its figures in the PR body.
 Long suites go in the background, started once and waited on once — never a poll loop.
 
-`superpowers:verification-before-completion` applies: you have not tested it until you
-have read the output.
+You have not tested it until you have read the output.
 
 Record the SHA of the last implementation commit. Step 6 compares against it.
 
@@ -149,6 +154,8 @@ Do not run `pr-review`. Human review arrives days later, in another session.
 Three lines: the PR URL, what CodeRabbit changed, and anything left for the human — a
 finding you dropped, a test you could not run, scope you cut. When the fix changes what
 the grid shows, the third line also offers `grid-video sc-NNNN`.
+
+Keep the worktree: the review fixes happen there, until the PR is merged or closed.
 
 ## Red flags
 

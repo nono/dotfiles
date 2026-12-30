@@ -14,7 +14,7 @@
 
 - Before you suggest a follow-up PR, examine if one more commit in the current PR can do it. Each PR costs the team a review. Do it in the current PR when the change is small, related to the PR. Suggest a follow-up only when there is a good reason, and give that reason.
 
-- Design documents go in `docs/design/`, named `YYYY-MM-DD-<topic>-design.md`. This overrides the `docs/superpowers/specs/` default of the superpowers brainstorming skill. Implementation plans are temporary: delete them before merge.
+- Design documents go in `docs/design/`, named `YYYY-MM-DD-<topic>-design.md`.
 
 ## Shortcut
 
@@ -33,6 +33,8 @@
 - For a second tree of a repo, use `git worktree add` and symlink its `node_modules` to the one of a checkout with the same lockfile. When the dependencies must differ, copy them with `cp -al` (hardlinks, same file system), delete `.package-lock.json`, `.cache` and `.vite*` from the copied `node_modules` (tools write them in place, which changes the original), then run npm in the copy. A clone or a `cp -r` costs 1 GB for each tree.
 
 - Always use absolute paths in Bash commands; do not rely on the current working directory persisting between calls.
+
+- Uncommitted and untracked files exist nowhere else. Before you remove a worktree, or run `git clean`, `git restore` or `git checkout` on files, list what would be lost, ignored files such as `.env` included, and ask me about those files. "Clean up" does not cover them, and no answer means keep them. Dependencies and build output that a command can make again need no question. This does not apply to a throwaway worktree you created in the scratchpad.
 
 - If a tool that is not installed can help, ask me to install it. Give the `apt` or `mise` command. Do not install it yourself.
 
